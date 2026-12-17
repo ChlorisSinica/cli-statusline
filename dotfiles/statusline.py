@@ -11,7 +11,7 @@ from pathlib import Path
 if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8')
 
-raw = sys.stdin.buffer.read().decode('utf-8')
+raw = sys.stdin.buffer.read().decode('utf-8', errors='replace')
 data = json.loads(raw)
 
 STATE_DIR = Path(tempfile.gettempdir()) / 'claude-statusline'
