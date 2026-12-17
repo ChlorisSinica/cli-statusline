@@ -17,6 +17,7 @@ from fix_codex_plugin_prompts import fix_plugin_prompts_if_available
 
 IGNORE_NAMES = {"__pycache__", "_legacy"}
 MANIFEST_NAME = ".claude-dotfiles-managed.json"
+STATUSLINE_REFRESH_SECONDS = 60
 SOURCE_METADATA_NAME = ".claude-dotfiles-source.json"
 PRE_MANIFEST_RETIREMENTS: dict[str, set[Path]] = {
     "commands": set(),
@@ -241,8 +242,16 @@ def install_statusline(*, repo_root: Path, claude_dir: Path, force: bool) -> Non
     settings_path = claude_dir / "settings.json"
     settings = read_json_file(settings_path)
     command = build_statusline_command(destination)
-    desired = {"type": "command", "command": command}
-    if settings.get("statusLine") == desired:
+    # refreshInterval keeps the reset countdowns moving while the session idles.
+    # Keys the user added by hand (e.g. padding) are kept.
+    current = settings.get("statusLine")
+    desired = {
+        **(current if isinstance(current, dict) else {}),
+        "type": "command",
+        "command": command,
+        "refreshInterval": STATUSLINE_REFRESH_SECONDS,
+    }
+    if current == desired:
         write_status("SKIP", "statusLine (already configured)")
     else:
         settings["statusLine"] = desired

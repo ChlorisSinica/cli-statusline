@@ -1,37 +1,91 @@
 #!/usr/bin/env python3
-"""3-line braille dots - model / project+branch / metrics with remaining"""
-import json, os, re, sys
+"""2-line braille statusline.
+
+line 1: model [effort] · session title          path  branch*↑n  PR  worktree
+line 2: ctx bar │ 5h bar │ 7d bar │ prompt cache
+"""
+import json, os, re, subprocess, sys, tempfile, time, unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
 if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8')
 
-data = json.load(sys.stdin)
+raw = sys.stdin.buffer.read().decode('utf-8')
+data = json.loads(raw)
+
+STATE_DIR = Path(tempfile.gettempdir()) / 'claude-statusline'
+SESSION = re.sub(r'[^A-Za-z0-9_-]', '_', str(data.get('session_id') or 'nosession'))
+
+# Touch ~/.claude/statusline-debug to record the last input of every session
+# (plus the CLAUDE* environment) under %TEMP%/claude-statusline/.
+if (Path.home() / '.claude' / 'statusline-debug').exists():
+    try:
+        STATE_DIR.mkdir(exist_ok=True)
+        env = {k: v for k, v in os.environ.items()
+               if k.startswith(('CLAUDE', 'COLUMNS')) and not re.search(r'KEY|TOKEN|SECRET', k)}
+        (STATE_DIR / f'{SESSION}.input.json').write_text(
+            json.dumps({'t': time.time(), 'input': data, 'env': env}, ensure_ascii=False, indent=1),
+            encoding='utf-8')
+        if not (data.get('effort') or {}).get('level'):
+            with open(STATE_DIR / 'noeffort.log', 'a', encoding='utf-8') as log:
+                log.write(json.dumps({
+                    'time': datetime.now().isoformat(timespec='seconds'),
+                    'session': SESSION, 'version': data.get('version'),
+                    'model': (data.get('model') or {}).get('id'),
+                    'cwd': data.get('cwd'), 'CLAUDE_EFFORT': os.environ.get('CLAUDE_EFFORT'),
+                    'has_usage': bool((data.get('context_window') or {}).get('current_usage')),
+                }, ensure_ascii=False) + '\n')
+    except Exception:
+        pass
 
 BRAILLE = ' ⣀⣄⣤⣦⣶⣷⣿'
 R = '\033[0m'
 DIM = '\033[2m'
+GREEN = '\033[38;2;80;200;80m'
+YELLOW = '\033[38;2;230;190;60m'
+RED = '\033[38;2;255;90;60m'
 ANSI_RE = re.compile(r'\x1b\[[0-9;]*m')
 
+GIT_TTL = 5          # seconds a cached git result stays fresh
+GIT_TIMEOUT = 1.5    # give up on slow repos (e.g. SMB shares) instead of stalling
+TITLE_MAX = 40       # display columns for the session title
+
+
+def char_width(ch):
+    if unicodedata.combining(ch):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1
+
+
 def visible_len(s):
-    return len(ANSI_RE.sub('', s))
+    return sum(char_width(c) for c in ANSI_RE.sub('', s))
+
+
+def truncate(s, width):
+    out, w = '', 0
+    for c in s:
+        cw = char_width(c)
+        if w + cw > width - 1:
+            return out + '…'
+        out += c
+        w += cw
+    return out
+
 
 def gradient(pct):
     if pct < 50:
         r = int(pct * 5.1)
         return f'\033[38;2;{r};200;80m'
-    else:
-        g = int(200 - (pct - 50) * 4)
-        return f'\033[38;2;255;{max(g, 0)};60m'
+    g = int(200 - (pct - 50) * 4)
+    return f'\033[38;2;255;{max(g, 0)};60m'
+
 
 def braille_bar(pct, width=8):
-    pct = min(max(pct, 0), 100)
-    level = pct / 100
+    level = min(max(pct, 0), 100) / 100
     bar = ''
     for i in range(width):
-        seg_start = i / width
-        seg_end   = (i + 1) / width
+        seg_start, seg_end = i / width, (i + 1) / width
         if level >= seg_end:
             bar += BRAILLE[7]
         elif level <= seg_start:
@@ -40,6 +94,7 @@ def braille_bar(pct, width=8):
             frac = (level - seg_start) / (seg_end - seg_start)
             bar += BRAILLE[min(int(frac * 7), 7)]
     return bar
+
 
 def fmt_tokens(tokens):
     if tokens >= 1_000_000:
@@ -50,93 +105,211 @@ def fmt_tokens(tokens):
         return f'{v:.1f}k' if v < 10 else f'{int(v)}k'
     return str(tokens)
 
+
 def fmt_time(seconds):
     if seconds <= 0:
         return 'now'
-    h = int(seconds // 3600)
-    m = int((seconds % 3600) // 60)
+    h, m = int(seconds // 3600), int((seconds % 3600) // 60)
     if h >= 24:
-        d = h // 24
-        h2 = h % 24
+        d, h2 = divmod(h, 24)
         return f'{d}d{h2}h' if h2 else f'{d}d'
     if h > 0:
         return f'{h}h{m:02d}m' if m else f'{h}h'
     return f'{m}m'
 
-def remaining_seconds(resets_at):
-    if resets_at is None:
+
+def seconds_until(epoch):
+    if epoch is None:
         return None
     try:
-        if isinstance(resets_at, (int, float)):
-            diff = resets_at - datetime.now(timezone.utc).timestamp()
-        else:
-            reset_dt = datetime.fromisoformat(str(resets_at).replace('Z', '+00:00'))
-            diff = (reset_dt - datetime.now(timezone.utc)).total_seconds()
-        return max(diff, 0)
+        if isinstance(epoch, (int, float)):
+            return max(epoch - time.time(), 0)
+        dt = datetime.fromisoformat(str(epoch).replace('Z', '+00:00'))
+        return max((dt - datetime.now(timezone.utc)).total_seconds(), 0)
     except Exception:
         return None
 
-def fmt_ctx(pct, ctx_data):
-    p   = round(pct)
-    rem = 100 - p
-    col = gradient(pct)
-    # token count: used = pct/100 * window_size
-    window_size = ctx_data.get('context_window_size')
-    if window_size:
-        used = int(pct / 100 * window_size)
-        tok = f'{fmt_tokens(used)}/{fmt_tokens(window_size)}'
-        return f'{DIM}ctx{R} {col}{braille_bar(pct)}{R} {p}% {DIM}({tok}){R}'
-    return f'{DIM}ctx{R} {col}{braille_bar(pct)}{R} {p}%'
-
-def fmt_rate(label, pct, rate_data):
-    p   = round(pct)
-    col = gradient(pct)
-    secs = remaining_seconds(rate_data.get('resets_at'))
-    rem = f' {DIM}({fmt_time(secs)}){R}' if secs is not None else ''
-    return f'{DIM}{label}{R} {col}{braille_bar(pct)}{R} {p}%{rem}'
 
 def tilde_path(p):
     if not p:
         return ''
-    home = Path.home().as_posix()
-    posix = Path(p).as_posix()
-    if posix.startswith(home):
-        return '~' + posix[len(home):]
-    return posix
+    home, posix = Path.home().as_posix(), Path(p).as_posix()
+    return '~' + posix[len(home):] if posix.startswith(home) else posix
 
-model = data.get('model', {}).get('display_name', 'Claude')
-effort = (data.get('effort') or {}).get('level')
+
+# ---------- git (not in the stdin JSON: run git, cached per session) ----------
+
+def git_info(cwd):
+    if not cwd:
+        return None
+    cache = STATE_DIR / f'{SESSION}.git.json'
+    try:
+        c = json.loads(cache.read_text(encoding='utf-8'))
+        if c.get('cwd') == cwd and time.time() - c.get('t', 0) < GIT_TTL:
+            return c.get('git')
+    except Exception:
+        pass
+
+    info = None
+    try:
+        out = subprocess.run(
+            ['git', '-C', cwd, '--no-optional-locks', 'status', '--porcelain=v2', '--branch'],
+            capture_output=True, text=True, encoding='utf-8', timeout=GIT_TIMEOUT,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        )
+        if out.returncode == 0:
+            head = oid = ''
+            ahead = behind = 0
+            dirty = False
+            for line in out.stdout.splitlines():
+                if line.startswith('# branch.head '):
+                    head = line[14:]
+                elif line.startswith('# branch.oid '):
+                    oid = line[13:]
+                elif line.startswith('# branch.ab '):
+                    a, b = line[12:].split()
+                    ahead, behind = int(a), -int(b)
+                elif line and not line.startswith('#'):
+                    dirty = True
+            if head == '(detached)':
+                head = oid[:7]
+            info = {'branch': head, 'dirty': dirty, 'ahead': ahead, 'behind': behind}
+    except Exception:
+        info = None
+
+    try:
+        STATE_DIR.mkdir(exist_ok=True)
+        cache.write_text(json.dumps({'cwd': cwd, 't': time.time(), 'git': info}), encoding='utf-8')
+    except Exception:
+        pass
+    return info
+
+
+# ---------- segments ----------
+
+def seg_ctx(ctx, detail=True):
+    pct = ctx.get('used_percentage')
+    if pct is None:
+        return None
+    # Since v2.1.336 used_percentage is measured against the auto-compact
+    # window, so derive the token count from the usage itself.
+    usage = ctx.get('current_usage') or {}
+    used = sum(usage.get(k) or 0 for k in
+               ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'))
+    if not used:
+        used = ctx.get('total_input_tokens') or 0
+    size = ctx.get('context_window_size')
+    tok = f' {DIM}({fmt_tokens(used)}/{fmt_tokens(size)}){R}' if detail and used and size else ''
+    return f'{DIM}ctx{R} {gradient(pct)}{braille_bar(pct)}{R} {round(pct)}%{tok}'
+
+
+def seg_rate(label, rl):
+    pct = (rl or {}).get('used_percentage')
+    if pct is None:
+        return None
+    secs = seconds_until(rl.get('resets_at'))
+    rem = f' {DIM}({fmt_time(secs)}){R}' if secs is not None else ''
+    return f'{DIM}{label}{R} {gradient(pct)}{braille_bar(pct)}{R} {round(pct)}%{rem}'
+
+
+def seg_cache(pc):
+    if not pc or not pc.get('caching_observed'):
+        return None
+    if pc.get('warm'):
+        secs = seconds_until(pc.get('expires_at'))
+        return f'{DIM}cache {fmt_time(secs)}{R}' if secs is not None else None
+    return f'{YELLOW}cache cold{R}'
+
+
+def seg_git(g):
+    if not g or not g.get('branch'):
+        return ''
+    s = f'{DIM}⎇{R} {g["branch"]}'
+    if g.get('dirty'):
+        s += f'{YELLOW}*{R}'
+    if g.get('ahead'):
+        s += f'{DIM}↑{g["ahead"]}{R}'
+    if g.get('behind'):
+        s += f'{DIM}↓{g["behind"]}{R}'
+    return s
+
+
+PR_STYLE = {
+    'approved': (GREEN, '✓'),
+    'changes_requested': (RED, '✗'),
+    'pending': (YELLOW, '●'),
+    'draft': (DIM, '◌'),
+}
+
+
+def seg_pr(pr):
+    if not pr or pr.get('number') is None:
+        return ''
+    col, mark = PR_STYLE.get(pr.get('review_state'), ('', ''))
+    prefix = '!' if pr.get('kind') == 'mr' else '#'
+    return f'{col}{prefix}{pr["number"]}{mark}{R}'
+
+
+# ---------- assemble ----------
+
+model = (data.get('model') or {}).get('display_name', 'Claude')
+# effort.level is sometimes missing from the input (seen in some sessions);
+# Claude Code also exports the session's effort to child processes.
+effort = (data.get('effort') or {}).get('level') or os.environ.get('CLAUDE_EFFORT')
+left1 = model
 if effort:
-    model += f' {DIM}[{effort}]{R}'
-sep   = f' {DIM}│{R} '
+    left1 += f' {DIM}[{effort}]{R}'
+if data.get('fast_mode'):
+    left1 += f' {YELLOW}fast{R}'
+title = data.get('session_name')
+if title:
+    left1 += f' {DIM}·{R} {truncate(title, TITLE_MAX)}'
 
-ws = data.get('workspace', {})
-project = tilde_path(ws.get('project_dir', ''))
-branch = ws.get('git_branch', '')
-line_proj = f'{DIM}{project}{R}'
-if branch:
-    line_proj += f' {DIM}({R}{branch}{DIM}){R}'
+ws = data.get('workspace') or {}
+cwd = ws.get('current_dir') or data.get('cwd') or ''
+right1_parts = [f'{DIM}{tilde_path(ws.get("project_dir") or cwd)}{R}']
+git_seg = seg_git(git_info(cwd))
+if git_seg:
+    right1_parts.append(git_seg)
+pr_seg = seg_pr(data.get('pr'))
+if pr_seg:
+    right1_parts.append(pr_seg)
+wt = (data.get('worktree') or {}).get('name') or ws.get('git_worktree')
+if wt:
+    right1_parts.append(f'{DIM}wt:{R}{wt}')
+right1 = ' '.join(right1_parts)
 
-line3_parts = []
+try:
+    cols = int(os.environ.get('COLUMNS', '0')) - 4   # docs: leave 4 columns
+except ValueError:
+    cols = 0
 
-ctx_data = data.get('context_window', {})
-ctx = ctx_data.get('used_percentage')
-if ctx is not None:
-    line3_parts.append(fmt_ctx(ctx, ctx_data))
+sep = f' {DIM}│{R} '
+rl = data.get('rate_limits') or {}
 
-five_data = data.get('rate_limits', {}).get('five_hour', {})
-five = five_data.get('used_percentage')
-if five is not None:
-    line3_parts.append(fmt_rate('5h', five, five_data))
 
-week_data = data.get('rate_limits', {}).get('seven_day', {})
-week = week_data.get('used_percentage')
-if week is not None:
-    line3_parts.append(fmt_rate('7d', week, week_data))
+def build_line2(compact):
+    return sep.join(s for s in (
+        seg_ctx(data.get('context_window') or {}, detail=not compact),
+        seg_rate('5h', rl.get('five_hour')),
+        seg_rate('7d', rl.get('seven_day')),
+        None if compact else seg_cache(data.get('prompt_cache')),
+    ) if s)
 
-line3 = sep.join(line3_parts)
-pad = visible_len(line3) - visible_len(model) - visible_len(line_proj)
-if pad >= 1:
-    print(f'{model}{" " * pad}{line_proj}\n{line3}', end='')
+
+line2 = build_line2(compact=False)
+if cols > 0 and visible_len(line2) > cols:
+    line2 = build_line2(compact=True)
+
+w_left, w_right = visible_len(left1), visible_len(right1)
+if not line2:          # before the first API response
+    print(f'{left1}  {right1}', end='')
+    sys.exit(0)
+need = w_left + 2 + w_right
+if need <= visible_len(line2):
+    pad = visible_len(line2) - w_left - w_right
+    print(f'{left1}{" " * pad}{right1}\n{line2}', end='')
+elif cols <= 0 or need <= cols:
+    print(f'{left1}  {right1}\n{line2}', end='')
 else:
-    print(f'{model}\n{line_proj}\n{line3}', end='')
+    print(f'{left1}\n{right1}\n{line2}', end='')

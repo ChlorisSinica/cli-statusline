@@ -195,8 +195,35 @@ class SetupRunnerTests(unittest.TestCase):
         settings = self.runner.read_json_file(self.claude_dir / "settings.json")
         self.assertIn("statusLine", settings)
         command = settings["statusLine"]["command"]
-        self.assertIn(str(self.claude_dir / "statusline.py"), command)
-        self.assertIn(sys.executable, command)
+        # setup.py emits forward slashes so Git Bash does not mangle the path.
+        self.assertIn(str(self.claude_dir / "statusline.py").replace("\\", "/"), command)
+        self.assertIn(sys.executable.replace("\\", "/"), command)
+        self.assertEqual(settings["statusLine"]["refreshInterval"], self.runner.STATUSLINE_REFRESH_SECONDS)
+
+    def test_statusline_install_keeps_extra_statusline_keys(self) -> None:
+        self.claude_dir.mkdir(parents=True, exist_ok=True)
+        self.runner.write_json_file(
+            self.claude_dir / "settings.json",
+            {"model": "opus", "statusLine": {"type": "command", "command": "old", "padding": 2}},
+        )
+
+        exit_code = self.runner.main(
+            [
+                "--source-root",
+                str(REPO_ROOT),
+                "--claude-dir",
+                str(self.claude_dir),
+                "--statusline",
+                "-f",
+            ]
+        )
+
+        self.assertEqual(exit_code, 0)
+        settings = self.runner.read_json_file(self.claude_dir / "settings.json")
+        self.assertEqual(settings["model"], "opus")
+        self.assertEqual(settings["statusLine"]["padding"], 2)
+        self.assertNotEqual(settings["statusLine"]["command"], "old")
+        self.assertEqual(settings["statusLine"]["refreshInterval"], self.runner.STATUSLINE_REFRESH_SECONDS)
 
     def test_resolve_repo_root_prefers_home_claude_dotfiles_when_installed(self) -> None:
         source_repo = self.case_root / "claude-dotfiles"
