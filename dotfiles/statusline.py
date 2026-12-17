@@ -302,14 +302,11 @@ if cols > 0 and visible_len(line2) > cols:
     line2 = build_line2(compact=True)
 
 w_left, w_right = visible_len(left1), visible_len(right1)
-if not line2:          # before the first API response
-    print(f'{left1}  {right1}', end='')
-    sys.exit(0)
-need = w_left + 2 + w_right
-if need <= visible_len(line2):
-    pad = visible_len(line2) - w_left - w_right
-    print(f'{left1}{" " * pad}{right1}\n{line2}', end='')
-elif cols <= 0 or need <= cols:
-    print(f'{left1}  {right1}\n{line2}', end='')
+# Right-align to the terminal edge given by COLUMNS; without it, to the end
+# of line 2. Too narrow: the path moves to its own line, still right-aligned.
+width = cols if cols > 0 else max(visible_len(line2), w_left + 2 + w_right)
+if w_left + 2 + w_right <= width:
+    line1 = f'{left1}{" " * (width - w_left - w_right)}{right1}'
 else:
-    print(f'{left1}\n{right1}\n{line2}', end='')
+    line1 = f'{left1}\n{" " * max(width - w_right, 0)}{right1}'
+print(line1 + (f'\n{line2}' if line2 else ''), end='')
