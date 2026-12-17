@@ -3,13 +3,13 @@
 2 行構成の Claude Code 用カスタムステータスラインです．
 
 ```text
-Opus 5.5 [xhigh] · Claude Codeのstatusline        ~/claude-dotfiles ⎇ master*↑1 #42●
+Opus 5.5 [xhigh] │ Claude Codeのstatusline        ~/claude-dotfiles ⎇ master*↑1 #42●
 ctx ⣿⣀       29% (116k/1.0M) │ 5h ⣀        6% (2h30m) │ 7d ⣿⣿⣿⣿     51% (1d18h) │ cache 58m
 ```
 
 ## 表示内容
 
-- 1 行目左: モデル名 + エフォートレベル（`[low]`〜`[max]`）+ `fast`（fast mode 時）+ 会話タイトル（`session_name`，最大 40 桁）
+- 1 行目左: モデル名 + エフォートレベル（`[low]`〜`[max]`）+ `fast`（fast mode 時）+ `│` 区切りで会話タイトル（`session_name`，空色，最大 40 桁）
 - 1 行目右: プロジェクトパス（`~` 相対）+ Git ブランチ（`*` 未コミット変更，`↑n`/`↓n` 未 push / 未 pull）+ PR 番号とレビュー状態（`✓` approved，`✗` changes requested，`●` pending，`◌` draft）+ worktree 名
 - 2 行目: context 使用率 / 5 時間レート制限 / 7 日レート制限 / プロンプトキャッシュの残り時間（切れたら黄色の `cache cold`）
 - Braille ドットバーを緑 → 黄 → 赤で着色

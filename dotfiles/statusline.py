@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """2-line braille statusline.
 
-line 1: model [effort] · session title          path  branch*↑n  PR  worktree
+line 1: model [effort] │ session title          path  branch*↑n  PR  worktree
 line 2: ctx bar │ 5h bar │ 7d bar │ prompt cache
 """
 import json, os, re, subprocess, sys, tempfile, time, unicodedata
@@ -45,6 +45,7 @@ DIM = '\033[2m'
 GREEN = '\033[38;2;80;200;80m'
 YELLOW = '\033[38;2;230;190;60m'
 RED = '\033[38;2;255;90;60m'
+TITLE_COLOR = '\033[38;2;120;180;240m'
 ANSI_RE = re.compile(r'\x1b\[[0-9;]*m')
 
 GIT_TTL = 5          # seconds a cached git result stays fresh
@@ -263,7 +264,7 @@ if data.get('fast_mode'):
     left1 += f' {YELLOW}fast{R}'
 title = data.get('session_name')
 if title:
-    left1 += f' {DIM}·{R} {truncate(title, TITLE_MAX)}'
+    left1 += f' {DIM}│{R} {TITLE_COLOR}{truncate(title, TITLE_MAX)}{R}'
 
 ws = data.get('workspace') or {}
 cwd = ws.get('current_dir') or data.get('cwd') or ''
