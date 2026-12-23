@@ -152,8 +152,10 @@ class AgyStatuslineTests(IsolatedCase):
 
     def test_remote_control_badge_from_environment(self) -> None:
         stdin = (FIXTURES / "agy-input.json").read_bytes()
-        self.assertIn("RC:off", plain(self.render(stdin)[0]))
-        self.assertIn("RC:on", plain(self.render(stdin, AGY_RC="1")[0]))
+        self.assertNotIn("remote", plain(self.render(stdin)[0]))
+        line1 = self.render(stdin, AGY_RC="1")[0]
+        self.assertTrue(plain(line1).endswith(FIXTURE_DIR + " ⇄remote"))
+        self.assertEqual(width(line1), 120)
 
     def test_garbage_input_still_renders(self) -> None:
         self.assertIn("ctx", plain("\n".join(self.render(b"not json"))))

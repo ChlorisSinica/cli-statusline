@@ -2,6 +2,14 @@
 
 Claude Code と agy（Antigravity CLI）のカスタム statusline，および Windows Terminal の設定を管理するリポジトリ（旧 claude-dotfiles）．
 
+statusline の体裁は [nyosegawa.com Pattern5](https://nyosegawa.com/posts/claude-code-statusline-rate-limits/) を拡張したもの（Claude Code 版・agy 版とも）:
+
+```text
+ctx ⣿⣿⣿⣿⣿⣿⣀  78% (313k/1.0M) │ 5h          0% (4h45m) │ 7d ⣿⣄       17% (2d15h)
+```
+
+## 構成
+
 ```text
 claude-code/statusline.py   Claude Code の statusline（Python）
 agy/statusline.mjs          agy の statusline（Node）

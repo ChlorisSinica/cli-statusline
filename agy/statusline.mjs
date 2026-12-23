@@ -3,9 +3,9 @@
 // Toggle individual features below as needed:
 const FEATURES = {
   // [4] セッション情報 & サンドボックス
-  conversationTitle: true, // 1行目左側に会話タイトルを表示（未生成時は "new session"）
-  remoteControlBadge: true, // 起動時の AGY_RC=1 環境変数で Remote Control 状態を表示
-  showRemoteControlOff: true, // false にすると OFF 時は非表示（ON 時のみ "RC:on" を表示）
+  conversationTitle: true, // 1行目左側に会話タイトルをスカイブルーで表示
+  remoteControlBadge: true, // 起動時の AGY_RC=1 で右端に "⇄remote"（緑）を表示
+  showRemoteControlOff: false, // Claude Code 同様、OFF 時は非表示（true にすると薄字で表示）
   sandboxBadge: true,      // サンドボックス有効時に "sandbox" バッジを表示
   costSegment: true,       // 2行目末尾に推定コスト ($0.xx) を表示（JSONに含まれる場合のみ）
 
@@ -24,11 +24,14 @@ const FEATURES = {
 const ANSI = {
   reset: "\x1b[0m",
   dim: "\x1b[2m",
-  green: "\x1b[32m",
-  yellow: "\x1b[33m",
-  red: "\x1b[31m",
-  magenta: "\x1b[35m",
-  cyan: "\x1b[36m",
+  skyBlue: "\x1b[38;5;75m",
+  brightGreen: "\x1b[92m",
+  brightYellow: "\x1b[93m",
+  brightRedBold: "\x1b[1;91m",
+  brightBlue: "\x1b[94m",
+  brightCyan: "\x1b[96m",
+  // Claude Code 風: 緑の "⇄remote"（文字色のみ）
+  rcOnColor: "\x1b[92m",
 };
 
 function paint(text, code) {
@@ -37,9 +40,9 @@ function paint(text, code) {
 }
 
 function usageColor(pct) {
-  if (pct >= 85) return ANSI.red;
-  if (pct >= 60) return ANSI.yellow;
-  return ANSI.green;
+  if (pct >= 85) return ANSI.brightRedBold;
+  if (pct >= 60) return ANSI.brightYellow;
+  return ANSI.brightGreen;
 }
 
 const BRAILLE = [" ", "⡀", "⣀", "⣄", "⣤", "⣦", "⣶", "⣷", "⣿"];
@@ -157,22 +160,12 @@ const termWidth = Number(data.terminal_width) > 20 ? Number(data.terminal_width)
 const dotSep = paint(" · ", ANSI.dim);
 
 // ─────────────────────────────────────────────────────────────
-// Line 1: [Title · sandbox · ← agents · tasks · artifacts] ... CWD
+// Line 1: [Title · sandbox · ← agents · tasks · artifacts] ... CWD [⇄remote]
 // ─────────────────────────────────────────────────────────────
 const statusBadges = [];
 
-if (FEATURES.remoteControlBadge) {
-  const rcVal = (process.env.AGY_RC ?? "").trim().toLowerCase();
-  const isRcOn = rcVal === "1" || rcVal === "true" || rcVal === "on";
-  if (isRcOn) {
-    statusBadges.push(paint("RC:on", ANSI.magenta));
-  } else if (FEATURES.showRemoteControlOff) {
-    statusBadges.push(paint("RC:off", ANSI.dim));
-  }
-}
-
 if (FEATURES.sandboxBadge && data.sandbox?.enabled) {
-  statusBadges.push(paint("sandbox", ANSI.cyan));
+  statusBadges.push(paint("sandbox", ANSI.brightBlue));
 }
 
 if (FEATURES.subagentsBadge) {
@@ -180,19 +173,19 @@ if (FEATURES.subagentsBadge) {
   const waitingCount = subs.filter((a) => a.status === "waiting").length;
   const runningCount = subs.filter((a) => !a.status || a.status === "running").length;
   if (waitingCount > 0) {
-    statusBadges.push(paint(`! ${waitingCount} agent waiting`, ANSI.yellow));
+    statusBadges.push(paint(`! ${waitingCount} agent waiting`, ANSI.brightYellow));
   } else if (data.tool_confirmation_pending) {
-    statusBadges.push(paint("! confirm pending", ANSI.yellow));
+    statusBadges.push(paint("! confirm pending", ANSI.brightYellow));
   }
   if (runningCount > 0) {
-    statusBadges.push(paint(`← ${runningCount} agent${runningCount > 1 ? "s" : ""}`, ANSI.cyan));
+    statusBadges.push(paint(`← ${runningCount} agent${runningCount > 1 ? "s" : ""}`, ANSI.brightCyan));
   }
 }
 
 if (FEATURES.tasksBadge) {
   const taskCount = Number(data.task_count) || 0;
   if (taskCount > 0) {
-    statusBadges.push(paint(`${taskCount} task${taskCount > 1 ? "s" : ""}`, ANSI.cyan));
+    statusBadges.push(paint(`${taskCount} task${taskCount > 1 ? "s" : ""}`, ANSI.brightBlue));
   }
 }
 
@@ -203,7 +196,19 @@ if (FEATURES.artifactsBadge) {
   }
 }
 
+let rcSuffix = "";
+if (FEATURES.remoteControlBadge) {
+  const rcVal = (process.env.AGY_RC ?? "").trim().toLowerCase();
+  const isRcOn = rcVal === "1" || rcVal === "true" || rcVal === "on";
+  if (isRcOn) {
+    rcSuffix = ` ${paint("⇄remote", ANSI.rcOnColor)}`;
+  } else if (FEATURES.showRemoteControlOff) {
+    rcSuffix = ` ${paint("⇄local", ANSI.dim)}`;
+  }
+}
+
 let dir = (data.workspace?.current_dir ?? data.cwd ?? "").replace(/\\/g, "/");
+const rcWidth = displayWidth(rcSuffix);
 const badgesJoined = statusBadges.join(dotSep);
 const badgesWidth = badgesJoined ? displayWidth(badgesJoined) + 3 : 0;
 
@@ -211,8 +216,8 @@ const leftBadges = [];
 if (FEATURES.conversationTitle) {
   const title = (data.conversation_title ?? "").trim();
   if (title) {
-    const availForTitle = Math.min(44, Math.max(12, termWidth - displayWidth(dir) - badgesWidth - 6));
-    leftBadges.push(truncateToWidth(title, availForTitle));
+    const availForTitle = Math.min(48, Math.max(12, termWidth - displayWidth(dir) - rcWidth - badgesWidth - 6));
+    leftBadges.push(paint(truncateToWidth(title, availForTitle), ANSI.skyBlue));
   } else {
     leftBadges.push(paint("new session", ANSI.dim));
   }
@@ -229,12 +234,13 @@ if (leftBadges.length === 0) {
 
 const left1 = `  ${leftBadges.join(dotSep)}`;
 const leftWidth = displayWidth(left1);
-const maxDirWidth = Math.max(12, termWidth - leftWidth - 4);
+const maxDirWidth = Math.max(12, termWidth - leftWidth - rcWidth - 4);
 while (displayWidth(dir) > maxDirWidth && dir.length > 4) {
   dir = "…" + dir.slice(2);
 }
-const gap = Math.max(2, termWidth - leftWidth - displayWidth(dir));
-const line1 = `${left1}${" ".repeat(gap)}${paint(dir, ANSI.dim)}`;
+const right1 = `${paint(dir, ANSI.dim)}${rcSuffix}`;
+const gap = Math.max(2, termWidth - leftWidth - displayWidth(right1));
+const line1 = `${left1}${" ".repeat(gap)}${right1}`;
 
 // ─────────────────────────────────────────────────────────────
 // Line 2: ctx │ 5h │ 7d [│ $cost]
@@ -243,7 +249,7 @@ function renderMeter(label, pct, detail) {
   const color = usageColor(pct);
   const barAndPct = paint(`${brailleBar(pct)} ${String(pct).padStart(2)}%`, color);
   const detailStr = detail ? ` ${paint(detail, ANSI.dim)}` : "";
-  return `${label} ${barAndPct}${detailStr}`;
+  return `${paint(label, ANSI.dim)} ${barAndPct}${detailStr}`;
 }
 
 const cw = data.context_window ?? {};

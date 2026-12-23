@@ -1,6 +1,6 @@
 # Claude Code の statusline
 
-2 行構成の Claude Code 用カスタムステータスラインです（`claude-code/statusline.py`）．
+2 行構成の Claude Code 用カスタムステータスラインです（`claude-code/statusline.py`）．[nyosegawa.com Pattern5](https://nyosegawa.com/posts/claude-code-statusline-rate-limits/) を拡張したものです．
 
 ```text
 Opus 5.5 [xhigh] │ Claude Codeのstatusline        ~/cli-statusline ⎇ master*↑1 #42●
