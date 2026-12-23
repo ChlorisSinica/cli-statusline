@@ -3,7 +3,7 @@
 2 行構成の Claude Code 用カスタムステータスラインです（`claude-code/statusline.py`）．
 
 ```text
-Opus 5.5 [xhigh] │ Claude Codeのstatusline        ~/claude-dotfiles ⎇ master*↑1 #42●
+Opus 5.5 [xhigh] │ Claude Codeのstatusline        ~/cli-statusline ⎇ master*↑1 #42●
 ctx ⣿⣀       29% (116k/1.0M) │ 5h ⣀        6% (2h30m) │ 7d ⣿⣿⣿⣿     51% (1d18h) │ cache 58m
 ```
 

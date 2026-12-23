@@ -1,6 +1,6 @@
-# AI CLI の statusline と端末設定
+# cli-statusline
 
-Claude Code と agy（Antigravity CLI）のカスタム statusline，および Windows Terminal の設定を管理するリポジトリ．
+Claude Code と agy（Antigravity CLI）のカスタム statusline，および Windows Terminal の設定を管理するリポジトリ（旧 claude-dotfiles）．
 
 ```text
 claude-code/statusline.py   Claude Code の statusline（Python）
