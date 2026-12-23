@@ -112,6 +112,14 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(self.run_setup("--agy", "-f"), 0)
         self.assertEqual(installed.read_bytes(), (REPO_ROOT / "agy" / "statusline.mjs").read_bytes())
 
+    def test_line_ending_difference_is_not_an_edit(self) -> None:
+        installed = self.agy_dir / "statusline.mjs"
+        installed.parent.mkdir(parents=True)
+        repo_text = (REPO_ROOT / "agy" / "statusline.mjs").read_bytes().replace(b"\r\n", b"\n")
+        installed.write_bytes(repo_text.replace(b"\n", b"\r\n"))
+
+        self.assertEqual(self.run_setup("--agy"), 0)
+
     def test_command_line_quotes_paths_with_spaces(self) -> None:
         self.assertEqual(self.setup.command_line("node", "C:\\Program Files\\x.mjs"), 'node "C:/Program Files/x.mjs"')
         self.assertEqual(self.setup.command_line("node", "C:\\x\\y.mjs"), "node C:/x/y.mjs")

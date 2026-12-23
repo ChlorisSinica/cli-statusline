@@ -13,7 +13,6 @@ statusLine key added by hand, is kept.
 from __future__ import annotations
 
 import argparse
-import filecmp
 import json
 import os
 import shutil
@@ -67,11 +66,16 @@ def command_line(*parts: str | Path) -> str:
     return " ".join(words)
 
 
+def same_text(a: Path, b: Path) -> bool:
+    # A checkout with core.autocrlf may turn LF into CRLF; that is no edit.
+    return a.read_bytes().replace(b"\r\n", b"\n") == b.read_bytes().replace(b"\r\n", b"\n")
+
+
 def copy_script(source: Path, destination: Path, *, force: bool) -> bool:
     """Copy unless the installed copy was edited in place; False when refused."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists():
-        if filecmp.cmp(source, destination, shallow=False):
+        if same_text(source, destination):
             write_status("SKIP", f"{destination} (up to date)")
             return True
         if not force:

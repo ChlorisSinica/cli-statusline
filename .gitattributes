@@ -1,0 +1,5 @@
+# setup.py copies the statuslines as they are; keep them LF on every checkout.
+# (windows-terminal/*.bat need CRLF, so they are left to core.autocrlf.)
+claude-code/** text eol=lf
+agy/** text eol=lf
+tests/fixtures/** text eol=lf
