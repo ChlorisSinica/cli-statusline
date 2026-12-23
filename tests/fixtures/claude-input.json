@@ -1,0 +1,24 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "session_name": "statusline の確認",
+  "cwd": "C:\\work\\demo",
+  "model": {"id": "claude-opus-5-5", "display_name": "Opus 5.5"},
+  "effort": {"level": "xhigh"},
+  "fast_mode": false,
+  "thinking": {"enabled": true},
+  "workspace": {"current_dir": "C:\\work\\demo", "project_dir": "C:\\work\\demo", "added_dirs": []},
+  "version": "2.1.352",
+  "output_style": {"name": "default"},
+  "cost": {"total_cost_usd": 1.23, "total_duration_ms": 60000, "total_api_duration_ms": 30000, "total_lines_added": 10, "total_lines_removed": 2},
+  "context_window": {
+    "total_input_tokens": 115985, "total_output_tokens": 279, "context_window_size": 1000000,
+    "current_usage": {"input_tokens": 2, "output_tokens": 279, "cache_creation_input_tokens": 1435, "cache_read_input_tokens": 114548},
+    "used_percentage": 29, "remaining_percentage": 71
+  },
+  "exceeds_200k_tokens": false,
+  "prompt_cache": {"warm": true, "caching_observed": true, "ttl": "1h", "expires_at": 4102444800},
+  "rate_limits": {
+    "five_hour": {"used_percentage": 6, "resets_at": 4102444800},
+    "seven_day": {"used_percentage": 51, "resets_at": 4102444800}
+  }
+}

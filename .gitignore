@@ -2,37 +2,16 @@
 .DS_Store
 Thumbs.db
 
-# Root-only local directories
+# Root-only local directories (.claude/, .agents/ and the like)
 /.*/
 /_*/
-/scripts/_legacy/
 CLAUDE.md
 AGENTS.md
 
 # Local working directories
 tmp/
-.agents/
-.codex_tmp/
 __pycache__/
 *.pyc
-*.pyo
+node_modules/
 .venv/
 venv/
-.eggs/
-*.egg-info/
-dist/
-build/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-
-# Tracked template workflow assets
-!templates/codex-main/.agents/
-!templates/codex-main/.agents/**
-
-# Tracked dotfiles dogfood config
-!/.claude/
-/.claude/*
-!/.claude/scripts/
-/.claude/scripts/*
-!/.claude/scripts/verify-config.json

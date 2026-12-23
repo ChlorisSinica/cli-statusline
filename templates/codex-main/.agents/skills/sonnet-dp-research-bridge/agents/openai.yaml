@@ -1,4 +1,0 @@
-interface:
-  display_name: "Sonnet 論点ブリッジ"
-  short_description: "Sonnet 向け調査ブリーフを準備"
-  default_prompt: "この skill を使って、未解決の Discussion Point について Claude / Sonnet 向けの中立な調査ブリーフを準備してください。"

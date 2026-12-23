@@ -1,0 +1,28 @@
+{
+  "cwd": "C:\\work\\demo",
+  "session_id": "00000000-0000-4000-8000-000000000002",
+  "conversation_id": "00000000-0000-4000-8000-000000000002",
+  "conversation_title": "Status line check",
+  "model": {"id": "Gemini Neon (High)", "display_name": "Gemini Neon (High)", "effort": "high"},
+  "workspace": {"current_dir": "C:\\work\\demo", "project_dir": "C:\\work\\demo"},
+  "version": "1.5.32",
+  "context_window": {
+    "total_input_tokens": 111289, "total_output_tokens": 52344, "context_window_size": 1048576,
+    "used_percentage": 21.7361328125, "remaining_percentage": 78.2638671875,
+    "current_usage": {"input_tokens": 2425, "output_tokens": 1143, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 106280}
+  },
+  "exceeds_200k_tokens": false,
+  "product": "antigravity",
+  "quota": {
+    "3p-5h": {"remaining_fraction": 1},
+    "3p-weekly": {"remaining_fraction": 1},
+    "gemini-5h": {"remaining_fraction": 0.9957033, "reset_time": "2026-12-23T11:59:05Z", "reset_in_seconds": 17419},
+    "gemini-weekly": {"remaining_fraction": 0.9917338, "reset_time": "2026-12-23T13:02:38Z", "reset_in_seconds": 21232}
+  },
+  "agent_state": "idle",
+  "vcs": {"type": "git"},
+  "cycle_mode": "auto",
+  "sandbox": {"enabled": false},
+  "artifact_count": 2,
+  "terminal_width": 120
+}
