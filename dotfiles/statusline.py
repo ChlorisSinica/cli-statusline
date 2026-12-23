@@ -251,6 +251,30 @@ def seg_pr(pr):
     return f'{col}{prefix}{pr["number"]}{mark}{R}'
 
 
+# ---------- Remote Control (not in the stdin JSON) ----------
+# Undocumented: while Remote Control is on, Claude Code's own session record
+# ~/.claude/sessions/<pid>.json carries a bridgeSessionId. CLAUDE_PID names
+# that file; the sessionId check guards against a reused pid.
+
+def remote_control_on():
+    sid = data.get('session_id')
+    sessions = Path.home() / '.claude' / 'sessions'
+    pid = os.environ.get('CLAUDE_PID', '')
+    files = [sessions / f'{pid}.json'] if pid.isdigit() else []
+    try:
+        files += [p for p in sessions.glob('*.json') if p not in files]
+    except Exception:
+        pass
+    for p in files:
+        try:
+            s = json.loads(p.read_text(encoding='utf-8'))
+        except Exception:
+            continue
+        if sid and s.get('sessionId') == sid:
+            return bool(s.get('bridgeSessionId'))
+    return False
+
+
 # ---------- assemble ----------
 
 model = (data.get('model') or {}).get('display_name', 'Claude')
@@ -278,6 +302,8 @@ if pr_seg:
 wt = (data.get('worktree') or {}).get('name') or ws.get('git_worktree')
 if wt:
     right1_parts.append(f'{DIM}wt:{R}{wt}')
+if remote_control_on():
+    right1_parts.append(f'{GREEN}⇄ remote{R}')
 right1 = ' '.join(right1_parts)
 
 try:
