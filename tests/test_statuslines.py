@@ -138,8 +138,8 @@ class ClaudeStatuslineTests(IsolatedCase):
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class AgyStatuslineTests(IsolatedCase):
-    def render(self, stdin: bytes) -> list[str]:
-        return self.run_script(["node", str(AGY_SCRIPT)], stdin)
+    def render(self, stdin: bytes, **env: str) -> list[str]:
+        return self.run_script(["node", str(AGY_SCRIPT)], stdin, **env)
 
     def test_two_lines_with_title_meters_and_badges(self) -> None:
         line1, line2 = self.render((FIXTURES / "agy-input.json").read_bytes())[:2]
@@ -149,6 +149,11 @@ class AgyStatuslineTests(IsolatedCase):
         self.assertEqual(width(line1), 120)   # terminal_width in the fixture
         for label in ("ctx", "5h", "7d"):
             self.assertIn(label, plain(line2))
+
+    def test_remote_control_badge_from_environment(self) -> None:
+        stdin = (FIXTURES / "agy-input.json").read_bytes()
+        self.assertIn("RC:off", plain(self.render(stdin)[0]))
+        self.assertIn("RC:on", plain(self.render(stdin, AGY_RC="1")[0]))
 
     def test_garbage_input_still_renders(self) -> None:
         self.assertIn("ctx", plain("\n".join(self.render(b"not json"))))

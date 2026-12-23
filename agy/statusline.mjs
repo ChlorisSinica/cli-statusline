@@ -3,7 +3,9 @@
 // Toggle individual features below as needed:
 const FEATURES = {
   // [4] セッション情報 & サンドボックス
-  conversationTitle: true, // 1行目左側に会話タイトルを表示（未生成時はモデル名または "new session"）
+  conversationTitle: true, // 1行目左側に会話タイトルを表示（未生成時は "new session"）
+  remoteControlBadge: true, // 起動時の AGY_RC=1 環境変数で Remote Control 状態を表示
+  showRemoteControlOff: true, // false にすると OFF 時は非表示（ON 時のみ "RC:on" を表示）
   sandboxBadge: true,      // サンドボックス有効時に "sandbox" バッジを表示
   costSegment: true,       // 2行目末尾に推定コスト ($0.xx) を表示（JSONに含まれる場合のみ）
 
@@ -25,6 +27,7 @@ const ANSI = {
   green: "\x1b[32m",
   yellow: "\x1b[33m",
   red: "\x1b[31m",
+  magenta: "\x1b[35m",
   cyan: "\x1b[36m",
 };
 
@@ -157,6 +160,16 @@ const dotSep = paint(" · ", ANSI.dim);
 // Line 1: [Title · sandbox · ← agents · tasks · artifacts] ... CWD
 // ─────────────────────────────────────────────────────────────
 const statusBadges = [];
+
+if (FEATURES.remoteControlBadge) {
+  const rcVal = (process.env.AGY_RC ?? "").trim().toLowerCase();
+  const isRcOn = rcVal === "1" || rcVal === "true" || rcVal === "on";
+  if (isRcOn) {
+    statusBadges.push(paint("RC:on", ANSI.magenta));
+  } else if (FEATURES.showRemoteControlOff) {
+    statusBadges.push(paint("RC:off", ANSI.dim));
+  }
+}
 
 if (FEATURES.sandboxBadge && data.sandbox?.enabled) {
   statusBadges.push(paint("sandbox", ANSI.cyan));

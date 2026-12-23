@@ -3,13 +3,14 @@
 agy（Antigravity CLI）用のカスタムステータスラインです（`agy/statusline.mjs`，Node で実行）．`stack_with_default: true` で agy 標準のバー（モード・モデル名）の下に 2 行を足します．
 
 ```text
-  Status line check · 2 artifacts                                        C:/work/demo
+  Status line check · RC:off · 2 artifacts                               C:/work/demo
   ctx ⣿⣶       22% (110k/1.0M) │ 5h           0% (4h50m) │ 7d ⡀         1% (5h53m)
 ```
 
 ## 表示内容
 
 - 1 行目左: 会話タイトル（`conversation_title`，未生成時は `new session`）+ 動的バッジ（0 のときは非表示）
+  - `RC:on` / `RC:off`（Remote Control．agy の入力 JSON には状態が含まれないため，agy を起動するときの環境変数 `AGY_RC=1` で判定する．`showRemoteControlOff: false` で OFF 表示を消せる）
   - `sandbox`（サンドボックス有効時）
   - `← N agent(s)`（実行中のサブエージェント），`! N agent waiting` / `! confirm pending`（承認待ち）
   - `N task(s)`（バックグラウンドタスク），`N artifact(s)`
@@ -19,7 +20,7 @@ agy（Antigravity CLI）用のカスタムステータスラインです（`agy/
 
 ## 機能の切り替え
 
-スクリプト冒頭の `FEATURES` で個別にオン・オフできます（`conversationTitle`，`sandboxBadge`，`costSegment`，`subagentsBadge`，`tasksBadge`，`artifactsBadge`，`ansiColors`，`showModeLine`）．
+スクリプト冒頭の `FEATURES` で個別にオン・オフできます（`conversationTitle`，`remoteControlBadge`，`showRemoteControlOff`，`sandboxBadge`，`costSegment`，`subagentsBadge`，`tasksBadge`，`artifactsBadge`，`ansiColors`，`showModeLine`）．
 
 ## セットアップ
 
